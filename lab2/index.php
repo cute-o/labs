@@ -14,6 +14,7 @@
         <ul>
             <li><a href="array.php">Задание №1 — Одномерный массив</a></li>
             <li><a href="matrix.php">Задание №2 — Матрица</a></li>
+            <a href="../index.php" style="margin-top: 20px; display: block;">← Вернуться к лабам</a>
         </ul>
     </nav>
 

@@ -2,39 +2,183 @@
 
 declare(strict_types=1);
 
-function processTextFile(string $inputPath, string $outputPath): string
+$root = dirname(__DIR__);
+define('ARTICLES', $root . '/uploads/storage/articles');
+define('INPUT', $root . '/uploads/storage/input');
+define('OUTPUT', $root . '/uploads/storage/output');
+
+
+function articlePath(string $path): string
 {
-    $lines = file($inputPath);
-
-    $resultLines = [];
-    foreach ($lines as $line) {
-        $words = explode(' ', $line);
-
-        foreach ($words as &$word) {
-            $twoLetters = false;
-            $wordLength = mb_strlen($word);
-
-            for ($i = 0; $i < $wordLength - 1; $i++) {
-                $currentChar = mb_substr($word, $i, 1);
-                $nextChar = mb_substr($word, $i + 1, 1);
-
-                if ($currentChar === $nextChar) {
-                    $twoLetters = true;
-                    break;
-                }
-            }
-
-            if ($twoLetters === true) {
-                $word = mb_strtoupper($word);
-            }
-        }
-
-        unset($word);
-
-        $resultLines[] = implode(' ', $words);
+    $path = trim($path);
+    if ($path === '' || $path[0] === '/' || str_contains($path, '\\') || str_contains($path, ':')) {
+        return '';
     }
 
-    file_put_contents($outputPath, implode('', $resultLines));
+    $fullPath = ARTICLES;
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.' || $part === '..') return '';
+        $fullPath .= '/' . $part;
+        if (is_link($fullPath)) return '';
+    }
+    return $fullPath;
+}
 
-    return "Файл обработан. Результат сохранён в: " . basename($outputPath);
+
+function validTxtName(string $name): bool
+{
+    return $name !== '' && basename($name) === $name &&
+        !str_contains($name, '\\') && !str_contains($name, ':') &&
+        strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'txt' &&
+        $name !== 'directory_report.txt' &&
+        !is_link(INPUT . '/' . $name) && !is_link(OUTPUT . '/' . $name);
+}
+
+
+function processTextFile(string $inputPath, string $outputPath): string
+{
+    $text = file_get_contents($inputPath);
+    if ($text === false || str_contains($text, "\0") || !mb_check_encoding($text, 'UTF-8')) {
+        return 'Ошибка: файл должен содержать текст в UTF-8.';
+    }
+
+    $result = '';
+    $word = '';
+    $repeat = false;
+
+    foreach (mb_str_split($text) as $char) {
+        if (mb_strtolower($char) !== mb_strtoupper($char)) {
+            if ($word !== '' && mb_strtolower(mb_substr($word, -1)) === mb_strtolower($char)) {
+                $repeat = true;
+            }
+            $word .= $char;
+        } else {
+            $result .= ($repeat ? mb_strtoupper($word) : $word) . $char;
+            $word = '';
+            $repeat = false;
+        }
+    }
+    $result .= $repeat ? mb_strtoupper($word) : $word;
+
+    if (file_put_contents($outputPath, $result) === false) return 'Ошибка: файл не сохранён.';
+    return 'Файл обработан: ' . basename($outputPath);
+}
+
+
+function mergeArticles(string $path, string $rubric, string $date, string $outputPath): string
+{
+    if ($rubric !== 'sport' && $rubric !== 'tech') return 'Ошибка: рубрика должна быть sport или tech.';
+
+    $parts = explode('_', $date);
+    if (
+        count($parts) !== 3 || strlen($parts[0]) !== 2 || strlen($parts[1]) !== 2 ||
+        strlen($parts[2]) !== 4 || !ctype_digit(implode('', $parts)) ||
+        !checkdate((int)$parts[1], (int)$parts[0], (int)$parts[2])
+    ) {
+        return 'Ошибка: дата должна быть в формате DD_MM_YYYY.';
+    }
+
+    $folder = articlePath(($path === '' ? '' : $path . '/') . $date);
+    if ($folder === '' || !is_dir($folder)) return 'Ошибка: каталог с такой датой не найден.';
+
+    $articles = [];
+    $files = glob($folder . '/' . $rubric . '*.txt');
+    foreach ($files ?: [] as $file) {
+        if (!is_file($file) || is_link($file)) continue;
+        $text = file_get_contents($file);
+        if ($text === false) return 'Ошибка: не удалось прочитать статью.';
+
+        $lines = explode("\n", $text, 2);
+        $articles[] = [
+            'title' => trim($lines[0]),
+            'body' => $lines[1] ?? ''
+        ];
+    }
+
+    if (empty($articles)) return 'Ошибка: статьи не найдены.';
+
+    usort($articles, function ($a, $b) {
+        $first = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'е'], mb_strtolower($a['title']));
+        $second = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'е'], mb_strtolower($b['title']));
+        return strcmp($first, $second);
+    });
+
+    $result = '';
+    foreach ($articles as $article) {
+        $result .= $article['title'] . "\n" . rtrim($article['body']) . "\n\n---\n\n";
+    }
+    if (file_put_contents($outputPath, $result) === false) return 'Ошибка: файл не сохранён.';
+    return 'Объединено статей: ' . count($articles) . '. Файл: ' . basename($outputPath);
+}
+
+
+function createDirectory(string $path): string
+{
+    $folder = articlePath($path);
+    if ($folder === '') return 'Ошибка: неверный путь.';
+    if (is_dir($folder)) return 'Каталог уже существует.';
+    if (!mkdir($folder, 0777, true)) return 'Ошибка: не удалось создать каталог.';
+    return 'Создан каталог: ' . $path;
+}
+
+
+function moveObject(string $from, string $to): bool
+{
+    if (is_link($from) || is_link($to)) return false;
+
+    if (is_file($from)) {
+        if (is_dir($to)) return false;
+        return copy($from, $to) && unlink($from);
+    }
+
+    if (!is_dir($from) || (file_exists($to) && !is_dir($to))) return false;
+    if (!is_dir($to)) return rename($from, $to);
+
+    foreach (scandir($from) as $item) {
+        if ($item === '.' || $item === '..') continue;
+        if (!moveObject($from . '/' . $item, $to . '/' . $item)) return false;
+    }
+    return rmdir($from);
+}
+
+
+function moveItem(string $source, string $target): string
+{
+    $from = articlePath($source);
+    $to = articlePath($target);
+    if ($from === '' || $to === '') return 'Ошибка: неверный путь.';
+    if (!file_exists($from)) return 'Ошибка: исходный файл или каталог не найден.';
+    if ($from === $to) return 'Ошибка: пути совпадают.';
+
+    if (
+        is_dir($from) &&
+        (str_starts_with($to . '/', $from . '/') || str_starts_with($from . '/', $to . '/'))
+    ) {
+        return 'Ошибка: нельзя переносить папку внутрь самой себя или на место родительской папки.';
+    }
+
+    $parent = dirname($to);
+    if (!is_dir($parent) && !mkdir($parent, 0777, true)) return 'Ошибка: не удалось создать целевую папку.';
+
+    if (!moveObject($from, $to)) return 'Ошибка: не удалось перенести объект.';
+    return 'Перенесено: ' . $source . ' → ' . $target;
+}
+
+
+function deleteDirectory(string $path): string
+{
+    $folder = articlePath($path);
+    if ($folder === '' || !is_dir($folder)) return 'Ошибка: каталог не найден.';
+
+    $items = array_diff(scandir($folder), ['.', '..']);
+    if (in_array(basename($folder), $items, true)) return 'Ошибка: внутри есть объект с именем удаляемой папки.';
+
+    foreach ($items as $item) {
+        if (!moveObject($folder . '/' . $item, dirname($folder) . '/' . $item)) {
+            return 'Ошибка: не удалось перенести содержимое каталога.';
+        }
+    }
+
+    if (!rmdir($folder)) return 'Ошибка: не удалось удалить каталог.';
+    return 'Каталог удалён, содержимое перенесено на уровень выше: ' . $path;
 }

@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 $n = $_GET['n'] ?? '';
-$mini = $_GET['mini'] ?? '';
-$maxi = $_GET['maxi'] ?? '';
+$min = $_GET['mini'] ?? '';
+$max = $_GET['maxi'] ?? '';
 $a = $_GET['a'] ?? '';
 $b = $_GET['b'] ?? '';
 
 $dataVerification = false;
 
 
-if ($n != '' && $mini != '' && $maxi != '' && $a != '' && $b != '') {
-    if (ctype_digit($n) == true && (int)$n > 0 && is_numeric($mini) == true && is_numeric($maxi) == true && is_numeric($a) == true && is_numeric($b) == true) {
-        if ((float)$mini <= (float)$maxi && (float)$a <= (float)$b) {
+if ($n != '' && $min != '' && $max != '' && $a != '' && $b != '') {
+    if (ctype_digit($n) == true && (int)$n > 0 && is_numeric($min) == true && is_numeric($max) == true && is_numeric($a) == true && is_numeric($b) == true) {
+        if ((float)$min <= (float)$max && (float)$a <= (float)$b) {
             $dataVerification = true;
             $n = (int)$n;
-            $mini = (float)$mini;
-            $maxi = (float)$maxi;
+            $min = (float)$min;
+            $max = (float)$max;
             $a = (float)$a;
             $b = (float)$b;
         }
@@ -62,7 +62,7 @@ if ($n != '' && $mini != '' && $maxi != '' && $a != '' && $b != '') {
         <?php
         $array = [];
         for ($i = 0; $i < $n; $i++) {
-            $array[] = round($mini + rand() / getrandmax() * ($maxi - $mini), 3);
+            $array[] = round($min + rand() / getrandmax() * ($max - $min), 3);
         }
         ?>
 
@@ -72,16 +72,16 @@ if ($n != '' && $mini != '' && $maxi != '' && $a != '' && $b != '') {
         <h2>Пункт 1: Номер максимального по модулю элемента</h2>
         <?php
         $arrayCopy1 = $array;
-        $maximym = abs($arrayCopy1[0]);
-        $nomer = 1;
+        $maximum = abs($arrayCopy1[0]);
+        $number = 1;
         for ($j = 1; $j < count($arrayCopy1); $j++) {
-            if (abs($arrayCopy1[$j]) > $maximym) {
-                $maximym = abs($arrayCopy1[$j]);
+            if (abs($arrayCopy1[$j]) > $maximum) {
+                $maximum = abs($arrayCopy1[$j]);
                 $nomer = $j + 1;
             }
         }
         ?>
-        <p>Результат: <?= $nomer ?></p>
+        <p>Результат: <?= $number ?></p>
 
         <h2>Пункт 2: Сумма элементов после первого положительного</h2>
         <?php
@@ -103,8 +103,8 @@ if ($n != '' && $mini != '' && $maxi != '' && $a != '' && $b != '') {
         <h2>Пункт 3: Преобразование массива</h2>
         <?php
         $arrayCopy3 = $array;
-        $gryp1 = [];
-        $gryp2 = [];
+        $group1 = [];
+        $group2 = [];
         for ($m = 0; $m < count($arrayCopy3); $m++) {
             $element = (int)$arrayCopy3[$m];
             if ($element >= $a && $element <= $b) {
@@ -113,7 +113,7 @@ if ($n != '' && $mini != '' && $maxi != '' && $a != '' && $b != '') {
                 $gryp2[] = $arrayCopy3[$m];
             }
         }
-        $result = array_merge($gryp1, $gryp2);
+        $result = array_merge($group1, $group2);
         ?>
 
         <p>Результат: <?= '[' . implode(', ', $result) . ']' ?></p>

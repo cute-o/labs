@@ -15,6 +15,7 @@
             <li><a href="fix_spaces.php">Задание №1 — Исправление ошибок в тексте</a></li>
             <li><a href="sort_string.php">Задание №2 — Сортировка строк</a></li>
             <li><a href="balanced_words.php">Задание №3 — Строка как текст</a></li>
+            <a href="../index.php" style="margin-top: 20px; display: block;">← Вернуться к лабам</a>
         </ul>
     </nav>
 

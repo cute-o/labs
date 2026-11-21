@@ -1,0 +1,104 @@
+{
+    "tags": {
+        "b2b": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "e-marketplaces": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "банк": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "бизнес-процессы": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "интернет-банкинг": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "интернет-магазин": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "интернет-маркетинг": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "интернет-страхование": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "интернет-технологии": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "клиент": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "маркетинг": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "платежи": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "покупатели": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "полис": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "потребители": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "продавцы": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "реклама": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "рынок": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "страхование": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "страховая компания": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "счета": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "торговля": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "торговые площадки": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "финансы": {
+            "clicks": 0,
+            "page_visits": 0
+        },
+        "электронная коммерция": {
+            "clicks": 0,
+            "page_visits": 0
+        }
+    }
+}

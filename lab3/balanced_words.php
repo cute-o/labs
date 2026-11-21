@@ -5,9 +5,16 @@ require(__DIR__ . '/functions.php');
 
 $input = $_GET['input'] ?? '';
 $result = '';
+$error = '';
 
 if ($input !== '') {
-    $result = balancedWords($input);
+    $cleanInput = trim($input);
+
+    if (substr($cleanInput, -1) !== '.') {
+        $error = 'Строка должна заканчиваться точкой!';
+    } else {
+        $result = balancedWords($cleanInput);
+    }
 }
 
 ?>
@@ -42,9 +49,9 @@ if ($input !== '') {
         <a href="index.php" style="padding: 10px 20px;">← Вернуться к заданиям</a>
     </form>
 
-    <?php if ($result !== '') { ?>
-
+    <?php if ($error !== '') { ?>
+        <p><?= htmlspecialchars($error) ?></p>
+    <?php } elseif ($result !== '') { ?>
         <h3>Результат:</h3>
-        <p><?= htmlspecialchars($result) ?></p>
-
+        <p><?= (htmlspecialchars($result)) ?></p>
     <?php } ?>

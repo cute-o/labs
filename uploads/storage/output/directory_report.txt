@@ -1,0 +1,7 @@
+Объединено статей: 6. Файл: result.txt
+Создан каталог: test_lab4
+Создан каталог: test_lab4/inside
+Перенесено: test_lab4/inside → test_lab4/moved
+Каталог удалён, содержимое поднято на уровень выше: test_lab4/moved
+Перенесено: 06_09_2020/sport01.txt → test_lab4/sport1.txt
+Объединено статей: 5. Файл: merged_articles.txt

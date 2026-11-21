@@ -1,0 +1,56 @@
+{
+    "banners": {
+        "01.gif": {
+            "views": 0,
+            "clicks": 0,
+            "actions": 0
+        },
+        "02.gif": {
+            "views": 0,
+            "clicks": 0,
+            "actions": 0
+        },
+        "03.gif": {
+            "views": 1,
+            "clicks": 0,
+            "actions": 0
+        },
+        "04.gif": {
+            "views": 0,
+            "clicks": 0,
+            "actions": 0
+        },
+        "05.gif": {
+            "views": 1,
+            "clicks": 0,
+            "actions": 0
+        }
+    },
+    "pages": {
+        "1": {
+            "banner_clicks": 0,
+            "direct_visits": 0,
+            "actions": 0
+        },
+        "2": {
+            "banner_clicks": 0,
+            "direct_visits": 0,
+            "actions": 0
+        },
+        "3": {
+            "banner_clicks": 0,
+            "direct_visits": 0,
+            "actions": 0
+        },
+        "4": {
+            "banner_clicks": 0,
+            "direct_visits": 0,
+            "actions": 0
+        },
+        "5": {
+            "banner_clicks": 0,
+            "direct_visits": 0,
+            "actions": 0
+        }
+    }
+}

@@ -179,7 +179,7 @@ if ($n !== false && $m !== false && $mini !== false && $maxi !== false) {
             }
 
             if ($deleted === false) {
-                $newMatrix3[] = $matrixCopy3[$i];
+                $newMatrix3[] = array_values($matrixCopy3[$i]);
             }
         }
         $matrixCopy3 = $newMatrix3;
@@ -218,8 +218,6 @@ if ($n !== false && $m !== false && $mini !== false && $maxi !== false) {
                 </tr>
             <?php } ?>
         </table>
-
-
 
 
 

@@ -53,5 +53,5 @@ if ($input !== '') {
         <p><?= htmlspecialchars($error) ?></p>
     <?php } elseif ($result !== '') { ?>
         <h3>Результат:</h3>
-        <p><?= nl2br(htmlspecialchars($result)) ?></p>
+        <p><?= (htmlspecialchars($result)) ?></p>
     <?php } ?>

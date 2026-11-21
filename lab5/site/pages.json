@@ -1,0 +1,34 @@
+{
+    "pages": [
+        {
+            "id": 1,
+            "title": "С чего начать создание системы Электронной Коммерции",
+            "textFile": "pages\/page01.txt",
+            "bannerFile": "banners\/banner01.gif"
+        },
+        {
+            "id": 2,
+            "title": "Стратегия Интернет-маркетинга",
+            "textFile": "pages\/page02.txt",
+            "bannerFile": "banners\/banner02.gif"
+        },
+        {
+            "id": 3,
+            "title": "E-MARKETPLACES или виртуальные торговые площадки",
+            "textFile": "pages\/page03.txt",
+            "bannerFile": "banners\/banner03.gif"
+        },
+        {
+            "id": 4,
+            "title": "Интернет-банкинг",
+            "textFile": "pages\/page04.txt",
+            "bannerFile": "banners\/banner04.gif"
+        },
+        {
+            "id": 5,
+            "title": "Интернет-страхование",
+            "textFile": "pages\/page05.txt",
+            "bannerFile": "banners\/banner05.gif"
+        }
+    ]
+}
