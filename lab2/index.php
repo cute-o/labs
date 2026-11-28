@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Лабораторная работа №2</title>
 </head>
 
@@ -14,9 +15,9 @@
         <ul>
             <li><a href="array.php">Задание №1 — Одномерный массив</a></li>
             <li><a href="matrix.php">Задание №2 — Матрица</a></li>
-            <a href="../index.php" style="margin-top: 20px; display: block;">← Вернуться к лабам</a>
         </ul>
     </nav>
+    <a href="../index.php" style="margin-top: 20px; display: block;">← Вернуться к лабам</a>
 
 </body>
 

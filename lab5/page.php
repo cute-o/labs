@@ -44,7 +44,7 @@ if ($page !== null) {
         $message = 'Кнопка нажата.';
     }
 
-    $filePath = __DIR__ . '/site/pages/' . basename($page['textFile']);
+    $filePath = __DIR__ . '/site/' . $page['textFile'];
 }
 ?>
 <!DOCTYPE html>

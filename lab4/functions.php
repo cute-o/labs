@@ -97,10 +97,14 @@ function mergeArticles(string $path, string $rubric, string $date, string $outpu
 
     if (empty($articles)) return 'Ошибка: статьи не найдены.';
 
-    usort($articles, function ($a, $b) {
-        $first = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'е'], mb_strtolower($a['title']));
-        $second = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'е'], mb_strtolower($b['title']));
-        return strcmp($first, $second);
+    usort($articles, function (array $firstArticle, array $secondArticle): int {
+        $firstTitle = mb_strtolower($firstArticle['title']);
+        $secondTitle = mb_strtolower($secondArticle['title']);
+
+        $firstTitle = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'её'], $firstTitle);
+        $secondTitle = str_replace(["\xEF\xBB\xBF", '«', 'ё'], ['', '', 'её'], $secondTitle);
+
+        return strcmp($firstTitle, $secondTitle);
     });
 
     $result = '';
@@ -168,17 +172,37 @@ function moveItem(string $source, string $target): string
 function deleteDirectory(string $path): string
 {
     $folder = articlePath($path);
-    if ($folder === '' || !is_dir($folder)) return 'Ошибка: каталог не найден.';
 
-    $items = array_diff(scandir($folder), ['.', '..']);
-    if (in_array(basename($folder), $items, true)) return 'Ошибка: внутри есть объект с именем удаляемой папки.';
+    if ($folder === '' || !is_dir($folder)) {
+        return 'Ошибка: каталог не найден.';
+    }
+
+    $parent = dirname($folder);
+
+    $tempFolder = $parent . '/temp_delete_' . basename($folder);
+
+    while (file_exists($tempFolder) || is_link($tempFolder)) {
+        $tempFolder .= '_';
+    }
+
+    if (!rename($folder, $tempFolder)) {
+        return 'Ошибка: не удалось подготовить каталог.';
+    }
+
+    $items = array_diff(scandir($tempFolder), ['.', '..']);
 
     foreach ($items as $item) {
-        if (!moveObject($folder . '/' . $item, dirname($folder) . '/' . $item)) {
+        $from = $tempFolder . '/' . $item;
+        $to = $parent . '/' . $item;
+
+        if (!moveObject($from, $to)) {
             return 'Ошибка: не удалось перенести содержимое каталога.';
         }
     }
 
-    if (!rmdir($folder)) return 'Ошибка: не удалось удалить каталог.';
+    if (!rmdir($tempFolder)) {
+        return 'Ошибка: не удалось удалить каталог.';
+    }
+
     return 'Каталог удалён, содержимое перенесено на уровень выше: ' . $path;
 }

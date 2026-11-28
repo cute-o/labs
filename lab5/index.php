@@ -40,6 +40,7 @@ if ($ready) {
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Лабораторная работа №5</title>
 </head>
 
@@ -55,12 +56,12 @@ if ($ready) {
     <?php if ($ready) { ?>
         <p><a href="stats.php">Посмотреть статистику</a></p>
 
-        <h2>Случайный баннер</h2>
+        <h2 id="banner">Случайный баннер</h2>
         <a href="page.php?id=<?= (int)$bannerPage['id'] ?>&amp;from=banner">
             <img src="site/banners/<?= rawurlencode($bannerName) ?>" alt="Баннер" style="max-width: 100%;">
         </a>
 
-        <h2>Облако тегов</h2>
+        <h2 id="tags">Облако тегов</h2>
         <?php foreach ($tagCounts as $tag => $count) { ?>
             <a href="tag.php?tag=<?= urlencode((string)$tag) ?>"
                 style="font-size: <?= 14 + $count * 3 ?>px; margin-right: 12px;">
@@ -71,11 +72,12 @@ if ($ready) {
         <p>Сайт ещё не загружен или в нём не хватает файлов.</p>
     <?php } ?>
 
-    <h2><?= $ready ? 'Загрузить другой архив' : 'Загрузить архив' ?></h2>
+    <h2 id="archive"><?= $ready ? 'Загрузить другой архив' : 'Загрузить архив' ?></h2>
     <form method="POST" enctype="multipart/form-data">
         <input type="file" name="archive" accept=".zip" required>
         <button type="submit">Загрузить</button>
     </form>
+    <a href="../index.php" style="margin-top: 20px; display: block;">← Вернуться к лабам</a>
 </body>
 
 </html>

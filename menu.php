@@ -1,46 +1,68 @@
-<style>
-    #burger {
-        display: none;
-    }
+<!-- Единые стили сайта -->
+<link rel="stylesheet" href="/style.css?v=8">
 
-    .burger-btn {
-        position: fixed;
-        left: 10px;
-        top: 10px;
-    }
+<!-- Метка начала страницы для кнопки-робота -->
+<span id="page-top" aria-hidden="true"></span>
 
-    .menu {
-        position: fixed;
-        left: -200px;
-        top: 0;
-        width: 100px;
-        height: 300px;
-        transition: left 0.3s;
-        margin-top: 50px;
-        background-color: grey;
-    }
-
-    #burger:checked+.burger-btn+.menu {
-        left: 0;
-    }
-
-    .menu a {
-        display: block;
-        margin: 10px 0;
-    }
-</style>
-
-
-
+<!-- Компактная шапка и выдвижное меню без JavaScript -->
 <input type="checkbox" id="burger">
-<label for="burger" class="burger-btn">☰</label>
+<header class="global-header">
+    <label for="burger" class="burger-btn"><span class="burger-icon">☰</span> Меню</label>
+    <a class="global-brand" href="/">labs <span>/ php</span></a>
+    <span class="global-meta">Учебный проект · 2026</span>
+</header>
 
+<nav class="menu" aria-label="Меню лабораторных работ">
+    <p class="menu-title">Навигация / Лабораторные</p>
+    <a href="/">Главная</a>
+    <hr>
 
+    <a href="/lab1/">Лабораторная №1</a>
+    <a class="subitem" href="/lab1/task1.php">Таблица умножения</a>
+    <a class="subitem" href="/lab1/task2.php">Двоичная система</a>
+    <a class="subitem" href="/lab1/task3.php">Проверка СНИЛС</a>
 
-<nav class="menu">
-    <a href="/lab1/">Лабораторная работа №1</a>
-    <a href="/lab2/">Лабораторная работа №2</a>
-    <a href="/lab3/">Лабораторная работа №3</a>
-    <a href="/lab4/">Лабораторная работа №4</a>
-    <a href="/lab5/index.php">Лабораторная работа №5</a>
+    <a href="/lab2/">Лабораторная №2</a>
+    <a class="subitem" href="/lab2/array.php">Одномерный массив</a>
+    <a class="subitem" href="/lab2/matrix.php">Матрица</a>
+
+    <a href="/lab3/">Лабораторная №3</a>
+    <a class="subitem" href="/lab3/fix_spaces.php">Исправление текста</a>
+    <a class="subitem" href="/lab3/sort_string.php">Сортировка строки</a>
+    <a class="subitem" href="/lab3/balanced_words.php">Работа со словами</a>
+
+    <a href="/lab4/">Лабораторная №4</a>
+    <a class="subitem" href="/lab4/index.php#upload">Загрузка файла</a>
+    <a class="subitem" href="/lab4/index.php#merge">Объединение статей</a>
+    <a class="subitem" href="/lab4/index.php#create">Создание каталога</a>
+    <a class="subitem" href="/lab4/index.php#move">Перенос файлов</a>
+    <a class="subitem" href="/lab4/index.php#delete">Удаление каталога</a>
+
+    <a href="/lab5/">Лабораторная №5</a>
+    <a class="subitem" href="/lab5/index.php#banner">Баннер</a>
+    <a class="subitem" href="/lab5/index.php#tags">Облако тегов</a>
+    <a class="subitem" href="/lab5/index.php#archive">Загрузка архива</a>
+    <a class="subitem" href="/lab5/stats.php">Статистика</a>
 </nav>
+<!-- Робот: по нажатию плавно возвращает к началу страницы -->
+<a class="mini-bot" href="#page-top" aria-label="Наверх страницы" title="Наверх">
+    <div class="mini-bot-antenna"></div>
+    <div class="mini-bot-head">
+        <div class="mini-bot-eyes">
+            <span class="mini-bot-eye"><i></i></span>
+            <span class="mini-bot-eye"><i></i></span>
+        </div>
+        <div class="mini-bot-mouth"></div>
+    </div>
+    <div class="mini-bot-arm mini-bot-arm-left"></div>
+    <div class="mini-bot-arm mini-bot-arm-right"></div>
+    <div class="mini-bot-body"></div>
+    <div class="mini-bot-leg mini-bot-leg-left"></div>
+    <div class="mini-bot-leg mini-bot-leg-right"></div>
+</a>
+
+<!-- Общий подвал всех лабораторных -->
+<footer class="site-footer">
+    <span>© 2026 · labs / php</span>
+    <span>Лабораторные работы · PHP</span>
+</footer>

@@ -9,16 +9,16 @@
             "page_visits": 0
         },
         "банк": {
-            "clicks": 0,
-            "page_visits": 0
+            "clicks": 1,
+            "page_visits": 1
         },
         "бизнес-процессы": {
             "clicks": 0,
             "page_visits": 0
         },
         "интернет-банкинг": {
-            "clicks": 0,
-            "page_visits": 0
+            "clicks": 1,
+            "page_visits": 1
         },
         "интернет-магазин": {
             "clicks": 0,
@@ -33,7 +33,7 @@
             "page_visits": 0
         },
         "интернет-технологии": {
-            "clicks": 0,
+            "clicks": 2,
             "page_visits": 0
         },
         "клиент": {

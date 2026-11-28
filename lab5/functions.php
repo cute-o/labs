@@ -30,7 +30,7 @@ function saveJson(string $fileName, array $data, string $folder = 'site'): bool
 }
 
 
-function findPage(int $pageId): ?array
+function findPage(int $pageId): ?array //находим страницу по айди 
 {
     $pages = readJson('pages.json')['pages'] ?? [];
 
@@ -44,7 +44,7 @@ function findPage(int $pageId): ?array
 }
 
 
-function getPagesByTag(string $tag): array
+function getPagesByTag(string $tag): array //все страницы с определенным тегом 
 {
     $pages = readJson('pages.json')['pages'] ?? [];
     $tags = readJson('tags.json');
@@ -63,7 +63,7 @@ function getPagesByTag(string $tag): array
 }
 
 
-function getTagCounts(string $folder = 'site'): array
+function getTagCounts(string $folder = 'site'): array //сколько раз каждый тег встречается в тагс.джсон
 {
     $tags = readJson('tags.json', $folder);
     $counts = [];
@@ -89,7 +89,7 @@ function getTagCounts(string $folder = 'site'): array
 }
 
 
-function getBannerName(array $page, string $folder = 'site'): string
+function getBannerName(array $page, string $folder = 'site'): string //имя баннера 
 {
     $name = basename($page['bannerFile']);
     $path = __DIR__ . '/' . $folder . '/banners/';
@@ -106,37 +106,93 @@ function getBannerName(array $page, string $folder = 'site'): string
 }
 
 
-function siteIsReady(string $folder = 'site'): bool
+function siteIsReady(string $folder = 'site'): bool //проверка всех файлов и норм ли данные 
 {
     $path = __DIR__ . '/' . $folder;
 
     if (
-        !is_dir($path . '/pages') || !is_dir($path . '/banners') ||
-        !is_file($path . '/pages.json') || !is_file($path . '/tags.json')
+        !is_dir($path . '/pages') ||
+        !is_dir($path . '/banners') ||
+        !is_file($path . '/pages.json') ||
+        !is_file($path . '/tags.json')
     ) {
         return false;
     }
 
-    $pages = readJson('pages.json', $folder)['pages'] ?? [];
+    $data = readJson('pages.json', $folder);
+    $pages = $data['pages'] ?? [];
     $tags = readJson('tags.json', $folder);
 
-    if (empty($pages) || empty($tags)) {
+    if (!is_array($pages) || empty($pages) || empty($tags)) {
         return false;
     }
 
     foreach ($pages as $page) {
+        if (!is_array($page)) {
+            return false;
+        }
+
         if (!isset($page['id'], $page['title'], $page['textFile'], $page['bannerFile'])) {
             return false;
         }
 
-        $textFile = $path . '/pages/' . basename($page['textFile']);
-        $banner = getBannerName($page, $folder);
-
-        if (!is_file($textFile) || !is_file($path . '/banners/' . $banner)) {
+        if (
+            !is_int($page['id']) ||
+            !is_string($page['title']) ||
+            !is_string($page['textFile']) ||
+            !is_string($page['bannerFile'])
+        ) {
             return false;
         }
-        if (strtolower(pathinfo($banner, PATHINFO_EXTENSION)) !== 'gif') {
+
+        if (
+            trim($page['title']) === '' ||
+            $page['textFile'] === '' ||
+            $page['bannerFile'] === ''
+        ) {
             return false;
+        }
+
+        $textName = $page['textFile'];
+        $bannerName = $page['bannerFile'];
+
+        if (
+            !str_starts_with($textName, 'pages/') ||
+            !str_starts_with($bannerName, 'banners/') ||
+            str_contains($textName, '..') ||
+            str_contains($bannerName, '..') ||
+            str_contains($textName, '\\') ||
+            str_contains($bannerName, '\\')
+        ) {
+            return false;
+        }
+
+        $banner = getBannerName($page, $folder);
+
+        if (
+            !is_file($path . '/' . $textName) ||
+            !is_file($path . '/banners/' . $banner)
+        ) {
+            return false;
+        }
+
+        if (
+            strtolower(pathinfo($textName, PATHINFO_EXTENSION)) !== 'txt' ||
+            strtolower(pathinfo($bannerName, PATHINFO_EXTENSION)) !== 'gif'
+        ) {
+            return false;
+        }
+    }
+
+    foreach ($tags as $fileName => $pageTags) {
+        if (!is_string($fileName) || !is_array($pageTags) || !array_is_list($pageTags)) {
+            return false;
+        }
+
+        foreach ($pageTags as $tag) {
+            if (!is_string($tag) || trim($tag) === '') {
+                return false;
+            }
         }
     }
 
@@ -144,7 +200,7 @@ function siteIsReady(string $folder = 'site'): bool
 }
 
 
-function deleteFolder(string $folder): void
+function deleteFolder(string $folder): void //удвление папки
 {
     if (!is_dir($folder)) {
         return;
@@ -167,7 +223,7 @@ function deleteFolder(string $folder): void
 }
 
 
-function initStatistics(string $folder): bool
+function initStatistics(string $folder): bool //статистика (0)
 {
     $path = __DIR__ . '/' . $folder . '/statistics';
     if (!is_dir($path) && !mkdir($path, 0777, true)) {
@@ -206,7 +262,7 @@ function initStatistics(string $folder): bool
 }
 
 
-function increaseStat(string $fileName, string $group, string $name, string $counter): void
+function increaseStat(string $fileName, string $group, string $name, string $counter): void //увелечение статитистики 
 {
     $stats = readJson('statistics/' . $fileName);
 
@@ -219,7 +275,7 @@ function increaseStat(string $fileName, string $group, string $name, string $cou
 }
 
 
-function uploadSite(array $file): string
+function uploadSite(array $file): string //загрузка, проверка, распаковка зипки 
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         return 'Ошибка загрузки файла.';
@@ -266,7 +322,7 @@ function uploadSite(array $file): string
 
     if (!$extracted || !siteIsReady('site_temp')) {
         deleteFolder($tempFolder);
-        return 'В архиве отсутствуют необходимые файлы.';
+        return 'В архиве отсутствуют необходимые файлы или указаны неверные данные.';
     }
 
     if (!initStatistics('site_temp')) {
@@ -284,7 +340,7 @@ function uploadSite(array $file): string
 }
 
 
-function percentage(int $part, int $total): string
+function percentage(int $part, int $total): string //проценты по статистики 
 {
     if ($total === 0) {
         return '0';
