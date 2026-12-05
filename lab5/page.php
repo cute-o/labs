@@ -17,7 +17,7 @@ if (siteIsReady() && is_int($pageId)) {
 if ($page !== null) {
     $bannerName = getBannerName($page);
 
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['go'] ?? '') === '1') {
         if ($from === 'banner') {
             increaseStat('banner_stats.json', 'banners', $bannerName, 'clicks');
             increaseStat('banner_stats.json', 'pages', (string)$pageId, 'banner_clicks');
@@ -34,6 +34,21 @@ if ($page !== null) {
                 }
             }
         }
+        $url = 'page.php?id=' . $pageId;
+
+        if ($from === 'banner') {
+            $url .= '&from=banner';
+        } elseif ($from === 'tag') {
+            $url .= '&from=tag';
+
+            $tag = $_GET['tag'] ?? '';
+            if (is_string($tag)) {
+                $url .= '&tag=' . urlencode($tag);
+            }
+        }
+
+        header('Location: ' . $url);
+        exit;
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {

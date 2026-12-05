@@ -57,13 +57,13 @@ if ($ready) {
         <p><a href="stats.php">Посмотреть статистику</a></p>
 
         <h2 id="banner">Случайный баннер</h2>
-        <a href="page.php?id=<?= (int)$bannerPage['id'] ?>&amp;from=banner">
+        <a href="page.php?id=<?= (int)$bannerPage['id'] ?>&amp;from=banner&amp;go=1">
             <img src="site/banners/<?= rawurlencode($bannerName) ?>" alt="Баннер" style="max-width: 100%;">
         </a>
 
         <h2 id="tags">Облако тегов</h2>
         <?php foreach ($tagCounts as $tag => $count) { ?>
-            <a href="tag.php?tag=<?= urlencode((string)$tag) ?>"
+            <a href="tag.php?tag=<?= urlencode((string)$tag) ?>&amp;go=1"
                 style="font-size: <?= 14 + $count * 3 ?>px; margin-right: 12px;">
                 <?= htmlspecialchars((string)$tag) ?>
             </a>

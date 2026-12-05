@@ -14,7 +14,13 @@ if (!siteIsReady()) {
     $error = 'Такой тег не найден.';
 } else {
     $pages = getPagesByTag($tag);
-    increaseStat('tag_stats.json', 'tags', $tag, 'clicks');
+
+    if (($_GET['go'] ?? '') === '1') {
+        increaseStat('tag_stats.json', 'tags', $tag, 'clicks');
+
+        header('Location: tag.php?tag=' . urlencode($tag));
+        exit;
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -39,7 +45,7 @@ if (!siteIsReady()) {
         <h2><?= htmlspecialchars($tag) ?></h2>
         <?php foreach ($pages as $page) { ?>
             <p>
-                <a href="page.php?id=<?= (int)$page['id'] ?>&amp;from=tag&amp;tag=<?= urlencode($tag) ?>">
+                <a href="page.php?id=<?= (int)$page['id'] ?>&amp;from=tag&amp;tag=<?= urlencode($tag) ?>&amp;go=1">
                     <?= htmlspecialchars($page['title']) ?>
                 </a>
             </p>
