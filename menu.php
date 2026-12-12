@@ -1,10 +1,9 @@
-<!-- Единые стили сайта -->
 <link rel="stylesheet" href="/style.css?v=8">
 
-<!-- Метка начала страницы для кнопки-робота -->
+
 <span id="page-top" aria-hidden="true"></span>
 
-<!-- Компактная шапка и выдвижное меню без JavaScript -->
+
 <input type="checkbox" id="burger">
 <header class="global-header">
     <label for="burger" class="burger-btn"><span class="burger-icon">☰</span> Меню</label>
@@ -43,8 +42,15 @@
     <a class="subitem" href="/lab5/index.php#tags">Облако тегов</a>
     <a class="subitem" href="/lab5/index.php#archive">Загрузка архива</a>
     <a class="subitem" href="/lab5/stats.php">Статистика</a>
+
+    <a href="/lab6/">Лабораторная №6</a>
+    <a class="subitem" href="/lab6/#authors">Авторы</a>
+    <a class="subitem" href="/lab6/#books">Книги</a>
+    <a class="subitem" href="/lab6/#clients">Клиенты</a>
+    <a class="subitem" href="/lab6/#loans">Выдачи</a>
+    <a class="subitem" href="/lab6/#queries">SQL-запросы</a>
 </nav>
-<!-- Робот: по нажатию плавно возвращает к началу страницы -->
+
 <a class="mini-bot" href="#page-top" aria-label="Наверх страницы" title="Наверх">
     <div class="mini-bot-antenna"></div>
     <div class="mini-bot-head">
@@ -61,7 +67,7 @@
     <div class="mini-bot-leg mini-bot-leg-right"></div>
 </a>
 
-<!-- Общий подвал всех лабораторных -->
+
 <footer class="site-footer">
     <span>© 2026 · labs / php</span>
     <span>Лабораторные работы · PHP</span>

@@ -991,3 +991,53 @@ form > input:not([type='hidden']), form > textarea, form > select {
 @media (max-width: 380px) {
     .mini-bot { scale: .64; }
 }
+
+
+
+.lab6-page .lab6-actions {
+    white-space: nowrap;
+}
+
+.lab6-page .lab6-actions a {
+    display: inline-block;
+    margin: 0 8px 0 0;
+    padding: 7px 12px;
+    border: 1px solid #465371;
+    border-radius: 8px;
+    background: #1b2438;
+    color: #dce5ff;
+    font-size: 13px;
+}
+
+.lab6-page .lab6-actions a:hover {
+    background: #2b3855;
+}
+
+.lab6-page .lab6-actions form.lab6-inline {
+    display: inline-block;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.lab6-page .lab6-actions button.lab6-delete {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+    padding: 7px 12px;
+    border: 1px solid #76505b;
+    border-radius: 8px;
+    background: #241820;
+    color: #ffc2cc;
+    font-size: 13px;
+    box-shadow: none;
+}
+
+.lab6-page .lab6-actions button.lab6-delete:hover {
+    background: #39232c;
+}

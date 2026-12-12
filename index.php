@@ -21,14 +21,14 @@
             <div class="hero-art" aria-hidden="true">
                 <div class="hero-light"></div>
                 <div class="hero-ring"></div>
-                <span class="hero-art-label">PROJECT SERIES / 01—08</span>
+                <span class="hero-art-label">PROJECT SERIES / 01—07</span>
             </div>
         </header>
 
         <section id="projects" aria-labelledby="projects-title">
             <div class="projects-heading">
                 <div>
-                    <span class="eyebrow">Содержание / 01—08</span>
+                    <span class="eyebrow">Содержание / 01—07</span>
                     <h2 id="projects-title">Практические работы</h2>
                 </div>
                 <small>Выбери раздел</small>
@@ -58,6 +58,14 @@
                 <a class="lab-card" href="lab5/">
                     <span class="number">05</span>
                     <span class="lab-card-content"><strong>Динамический сайт</strong><small>ZIP, JSON, баннеры, теги и статистика</small></span>
+                    <span class="card-arrow" aria-hidden="true">↗</span>
+                </a>
+                <a class="lab-card" href="lab6/">
+                    <span class="number">06</span>
+                    <span class="lab-card-content">
+                        <strong>База данных</strong>
+                        <small>Библиотека, SQL и CRUD</small>
+                    </span>
                     <span class="card-arrow" aria-hidden="true">↗</span>
                 </a>
             </div>

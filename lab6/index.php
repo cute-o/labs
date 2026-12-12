@@ -118,7 +118,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Лабораторная работа №6 — Библиотека</title>
-    <link rel="stylesheet" href="/lab6/lab6.css">
+
 </head>
 
 <body>
