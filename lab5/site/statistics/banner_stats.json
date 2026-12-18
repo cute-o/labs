@@ -1,22 +1,22 @@
 {
     "banners": {
         "01.gif": {
-            "views": 2,
-            "clicks": 1,
+            "views": 4,
+            "clicks": 2,
             "actions": 1
         },
         "02.gif": {
-            "views": 10,
+            "views": 12,
             "clicks": 1,
             "actions": 1
         },
         "03.gif": {
-            "views": 5,
+            "views": 6,
             "clicks": 2,
             "actions": 1
         },
         "04.gif": {
-            "views": 3,
+            "views": 5,
             "clicks": 0,
             "actions": 0
         },
@@ -28,7 +28,7 @@
     },
     "pages": {
         "1": {
-            "banner_clicks": 1,
+            "banner_clicks": 2,
             "direct_visits": 0,
             "actions": 1
         },
@@ -44,7 +44,7 @@
         },
         "4": {
             "banner_clicks": 0,
-            "direct_visits": 2,
+            "direct_visits": 4,
             "actions": 0
         },
         "5": {

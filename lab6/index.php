@@ -20,6 +20,8 @@ $editTable = (string)($_GET['edit'] ?? '');
 $edit = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $success = '';
+
     $action = (string)($_POST['action'] ?? '');
     $table = (string)($_POST['table'] ?? '');
     $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT);
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($result === '') {
-                header('Location: index.php?success=' . $action . '#' . $table);
+                header('Location: index.php?success=' . $action . '#messages');
                 exit;
             }
             $error = $result;
@@ -130,7 +132,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
             <h1>Библиотека<span>.</span></h1>
             <p>Авторы, книги, читатели, выдачи и SQL-запросы.</p>
         </header>
-
+        <div id="messages" style="scroll-margin-top: 100px;"></div>
         <?php if ($error !== ''): ?>
             <div class="lab6-message lab6-error"><?= h($error) ?></div>
         <?php endif; ?>
@@ -173,7 +175,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                         <label>Фамилия <input type="text" name="last_name" maxlength="100" required value="<?= h($authorEdit['last_name'] ?? '') ?>"></label>
                     </div>
                     <div class="lab6-controls">
-                        <button type="submit"><?= $authorEdit ? 'Сохранить изменения' : 'Добавить автора' ?></button>
+                        <button type="submit"><?= (int)($authorEdit['id'] ?? 0) > 0 ? 'Сохранить изменения' : 'Добавить автора' ?></button>
                         <?php if ($authorEdit): ?><a href="index.php#authors">Отмена</a><?php endif; ?>
                     </div>
                 </form>
@@ -229,7 +231,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                         </label>
                     </div>
                     <div class="lab6-controls">
-                        <button type="submit"><?= $bookEdit ? 'Сохранить изменения' : 'Добавить книгу' ?></button>
+                        <button type="submit"><?= (int)($bookEdit['id'] ?? 0) > 0 ? 'Сохранить изменения' : 'Добавить книгу' ?></button>
                         <?php if ($bookEdit): ?><a href="index.php#books">Отмена</a><?php endif; ?>
                     </div>
                 </form>
@@ -278,7 +280,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                         <label>Фамилия <input type="text" name="last_name" maxlength="100" required value="<?= h($clientEdit['last_name'] ?? '') ?>"></label>
                     </div>
                     <div class="lab6-controls">
-                        <button type="submit"><?= $clientEdit ? 'Сохранить изменения' : 'Добавить клиента' ?></button>
+                        <button type="submit"><?= (int)($clientEdit['id'] ?? 0) > 0 ? 'Сохранить изменения' : 'Добавить клиента' ?></button>
                         <?php if ($clientEdit): ?><a href="index.php#clients">Отмена</a><?php endif; ?>
                     </div>
                 </form>
@@ -343,7 +345,7 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                         <label>Вернуть до <input type="date" name="due_date" required value="<?= h($loanEdit['due_date'] ?? '') ?>"></label>
                     </div>
                     <div class="lab6-controls">
-                        <button type="submit"><?= $loanEdit ? 'Сохранить изменения' : 'Оформить выдачу' ?></button>
+                        <button type="submit"><?= (int)($loanEdit['id'] ?? 0) > 0 ? 'Сохранить изменения' : 'Оформить выдачу' ?></button>
                         <?php if ($loanEdit): ?><a href="index.php#loans">Отмена</a><?php endif; ?>
                     </div>
                 </form>
