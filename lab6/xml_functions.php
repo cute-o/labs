@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/connectionDB.php';
 
-function lab7XmlPath(): string
+function getXmlFilePath(): string
 {
     return __DIR__ . '/data/library_export.xml';
 }
 
-function lab7CreateXml(): int
+function createXmlExport(PDO $exportDB): int
 {
-    $rows = connectDB()->query('
+    $loanRecords = $exportDB->query('
         SELECT l.id, l.book_id, l.client_id, l.issue_date, l.due_date,
                b.title, a.last_name AS author_last, a.first_name AS author_first,
                c.last_name AS client_last, c.first_name AS client_first
@@ -22,119 +22,154 @@ function lab7CreateXml(): int
         ORDER BY l.id
     ')->fetchAll();
 
-    $xml = new DOMDocument('1.0', 'UTF-8');
-    $xml->formatOutput = true;
-    $root = $xml->createElement('library');
-    $root->setAttribute('exported_at', date('Y-m-d H:i:s'));
-    $xml->appendChild($root);
+    $xmlDocument = new DOMDocument('1.0', 'UTF-8');
+    $xmlDocument->formatOutput = true;
+    $libraryElement = $xmlDocument->createElement('library');
+    $libraryElement->setAttribute('exported_at', date('Y-m-d H:i:s'));
+    $xmlDocument->appendChild($libraryElement);
 
-    foreach ($rows as $row) {
-        $loan = $xml->createElement('loan');
-        $loan->setAttribute('id', (string)$row['id']);
-        $loan->setAttribute('book_id', (string)$row['book_id']);
-        $loan->setAttribute('client_id', (string)$row['client_id']);
+    foreach ($loanRecords as $loanRecord) {
+        $loanElement = $xmlDocument->createElement('loan');
+        $loanElement->setAttribute('id', (string)$loanRecord['id']);
+        $loanElement->setAttribute('book_id', (string)$loanRecord['book_id']);
+        $loanElement->setAttribute('client_id', (string)$loanRecord['client_id']);
 
-        $fields = [
-            'book' => $row['title'],
-            'author' => $row['author_last'] . ' ' . $row['author_first'],
-            'client' => $row['client_last'] . ' ' . $row['client_first'],
-            'issue_date' => $row['issue_date'],
-            'due_date' => $row['due_date']
+        $loanFields = [
+            'book' => $loanRecord['title'],
+            'author' => $loanRecord['author_last'] . ' ' . $loanRecord['author_first'],
+            'client' => $loanRecord['client_last'] . ' ' . $loanRecord['client_first'],
+            'issue_date' => $loanRecord['issue_date'],
+            'due_date' => $loanRecord['due_date']
         ];
 
-        foreach ($fields as $name => $value) {
-            $element = $xml->createElement($name);
-            $element->appendChild($xml->createTextNode((string)$value));
-            $loan->appendChild($element);
+        foreach ($loanFields as $fieldName => $fieldValue) {
+            $fieldElement = $xmlDocument->createElement($fieldName);
+            $fieldElement->appendChild($xmlDocument->createTextNode((string)$fieldValue));
+            $loanElement->appendChild($fieldElement);
         }
 
-        $root->appendChild($loan);
+        $libraryElement->appendChild($loanElement);
     }
 
-    if ($xml->save(lab7XmlPath()) === false) {
+    if ($xmlDocument->save(getXmlFilePath()) === false) {
         return -1;
     }
 
-    return count($rows);
+    return count($loanRecords);
 }
 
-function lab7ReadXml(): array
+function readXmlRecords(): array
 {
-    if (!is_file(lab7XmlPath())) {
+    if (!is_file(getXmlFilePath())) {
         return [];
     }
 
-    $xml = @simplexml_load_file(lab7XmlPath(), 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml === false) {
-        return [];
+    $xmlContents = @file_get_contents(getXmlFilePath());
+
+    if ($xmlContents === false) {
+        throw new RuntimeException(
+            'Не удалось прочитать XML-файл. Проверьте права доступа к файлу.'
+        );
     }
 
-    $rows = [];
-    foreach ($xml->loan as $loan) {
-        $rows[] = [
-            'id' => (int)$loan['id'],
-            'book_id' => (int)$loan['book_id'],
-            'client_id' => (int)$loan['client_id'],
-            'book' => (string)$loan->book,
-            'author' => (string)$loan->author,
-            'client' => (string)$loan->client,
-            'issue_date' => (string)$loan->issue_date,
-            'due_date' => (string)$loan->due_date
+    $xmlData = @simplexml_load_string(
+        $xmlContents,
+        'SimpleXMLElement',
+        LIBXML_NONET
+    );
+
+    if ($xmlData === false) {
+        throw new RuntimeException(
+            'XML-файл повреждён. Восстановите его из копии или сформируйте заново из базы данных. Повторное создание заменит ручные изменения XML.'
+        );
+    }
+
+    $xmlVersion = hash('sha256', $xmlContents);
+
+    $xmlRecords = [];
+    foreach ($xmlData->loan as $loanNode) {
+        $xmlRecords[] = [
+            'id' => (int)$loanNode['id'],
+            'xml_version' => $xmlVersion,
+            'book_id' => (int)$loanNode['book_id'],
+            'client_id' => (int)$loanNode['client_id'],
+            'book' => (string)$loanNode->book,
+            'author' => (string)$loanNode->author,
+            'client' => (string)$loanNode->client,
+            'issue_date' => (string)$loanNode->issue_date,
+            'due_date' => (string)$loanNode->due_date
         ];
     }
 
-    return $rows;
+    return $xmlRecords;
 }
 
-function lab7EditXml(int $id, array $data): string
+function updateXmlRecord(int $loanId, array $formData): string
 {
-    if ($id <= 0 || !is_file(lab7XmlPath())) {
+    if ($loanId <= 0 || !is_file(getXmlFilePath())) {
         return 'XML-файл или запись не найдены.';
     }
 
-    $book = trim((string)($data['book'] ?? ''));
-    $author = trim((string)($data['author'] ?? ''));
-    $client = trim((string)($data['client'] ?? ''));
-    $issue = trim((string)($data['issue_date'] ?? ''));
-    $due = trim((string)($data['due_date'] ?? ''));
+    $bookTitle = trim((string)($formData['book'] ?? ''));
+    $authorFullName = trim((string)($formData['author'] ?? ''));
+    $clientFullName = trim((string)($formData['client'] ?? ''));
+    $issueDateText = trim((string)($formData['issue_date'] ?? ''));
+    $dueDateText = trim((string)($formData['due_date'] ?? ''));
 
-    if ($book === '' || $author === '' || $client === '') {
+    if ($bookTitle === '' || $authorFullName === '' || $clientFullName === '') {
         return 'Заполните название книги, автора и клиента.';
     }
 
-    $issueDate = DateTimeImmutable::createFromFormat('!Y-m-d', $issue);
-    $dueDate = DateTimeImmutable::createFromFormat('!Y-m-d', $due);
-    if (!$issueDate || !$dueDate || $issueDate->format('Y-m-d') !== $issue || $dueDate->format('Y-m-d') !== $due || $dueDate < $issueDate) {
+    $issueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $issueDateText);
+    $dueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDateText);
+    if (!$issueDateValue || !$dueDateValue || $issueDateValue->format('Y-m-d') !== $issueDateText || $dueDateValue->format('Y-m-d') !== $dueDateText || $dueDateValue < $issueDateValue) {
         return 'Проверьте даты выдачи и возврата.';
     }
 
-    $xml = new DOMDocument();
-    if (!@$xml->load(lab7XmlPath(), LIBXML_NONET)) {
-        return 'Не удалось открыть XML-файл.';
+    $xmlContents = @file_get_contents(getXmlFilePath());
+
+    if ($xmlContents === false) {
+        return 'Не удалось прочитать XML-файл. Проверьте права доступа.';
     }
 
-    foreach ($xml->getElementsByTagName('loan') as $loan) {
-        if ((int)$loan->getAttribute('id') !== $id) {
+    $submittedXmlVersion = (string)($formData['xml_version'] ?? '');
+    $currentXmlVersion = hash('sha256', $xmlContents);
+
+    if (
+        $submittedXmlVersion === ''
+        || $submittedXmlVersion !== $currentXmlVersion
+    ) {
+        return 'XML-файл изменился после открытия формы. Заново откройте запись для редактирования.';
+    }
+
+    $xmlDocument = new DOMDocument();
+
+    if (!@$xmlDocument->loadXML($xmlContents, LIBXML_NONET)) {
+        return 'XML-файл повреждён. Восстановите его или сформируйте заново.';
+    }
+
+    foreach ($xmlDocument->getElementsByTagName('loan') as $loanElement) {
+        if ((int)$loanElement->getAttribute('id') !== $loanId) {
             continue;
         }
 
-        $changes = [
-            'book' => $book,
-            'author' => $author,
-            'client' => $client,
-            'issue_date' => $issue,
-            'due_date' => $due
+        $changedFields = [
+            'book' => $bookTitle,
+            'author' => $authorFullName,
+            'client' => $clientFullName,
+            'issue_date' => $issueDateText,
+            'due_date' => $dueDateText
         ];
 
-        foreach ($changes as $name => $value) {
-            $nodes = $loan->getElementsByTagName($name);
-            if ($nodes->length > 0) {
-                $nodes->item(0)->textContent = $value;
+        foreach ($changedFields as $fieldName => $fieldValue) {
+            $matchingElements = $loanElement->getElementsByTagName($fieldName);
+            if ($matchingElements->length > 0) {
+                $matchingElements->item(0)->textContent = $fieldValue;
             }
         }
 
-        $xml->formatOutput = true;
-        return $xml->save(lab7XmlPath()) === false ? 'Не удалось сохранить XML-файл.' : '';
+        $xmlDocument->formatOutput = true;
+        return $xmlDocument->save(getXmlFilePath()) === false ? 'Не удалось сохранить XML-файл.' : '';
     }
 
     return 'Запись в XML не найдена.';

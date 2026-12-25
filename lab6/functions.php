@@ -2,43 +2,51 @@
 
 declare(strict_types=1);
 
-require_once 'db.php';
+require_once __DIR__ . '/connectionDB.php';
 
-function databaseReady(): bool
+function databaseReady(PDO $checkDB): bool
 {
-    $count = connectDB()->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('authors', 'books', 'clients', 'loans')")->fetchColumn();
-    return (int)$count === 4;
+    $tableCount = $checkDB->query("
+        SELECT COUNT(*) FROM information_schema.tables
+        WHERE table_schema = DATABASE()
+        AND table_name IN (
+            'authors', 'books', 'clients', 'loans', 'database_state'
+        )
+    ")->fetchColumn();
+
+    if ((int)$tableCount !== 5) {
+        return false;
+    }
+
+    $initialized = $checkDB->query(
+        "SELECT is_initialized FROM database_state WHERE id = 1"
+    )->fetchColumn();
+
+    return (int)$initialized === 1;
 }
 
-function initDatabase(): void
+function createLibraryTables(PDO $tablesDB): void
 {
-    $db = connectDB();
-
-    $db->exec('DROP TABLE IF EXISTS loans');
-    $db->exec('DROP TABLE IF EXISTS books');
-    $db->exec('DROP TABLE IF EXISTS clients');
-    $db->exec('DROP TABLE IF EXISTS authors');
-
-    $db->exec('CREATE TABLE authors (
+    $tablesDB->exec('CREATE TABLE IF NOT EXISTS authors (
         id INT AUTO_INCREMENT PRIMARY KEY,
         first_name VARCHAR(100) NOT NULL,
         last_name VARCHAR(100) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
-    $db->exec('CREATE TABLE books (
+    $tablesDB->exec('CREATE TABLE IF NOT EXISTS books (
         id INT AUTO_INCREMENT PRIMARY KEY,
         title VARCHAR(255) NOT NULL,
         author_id INT NOT NULL,
         FOREIGN KEY (author_id) REFERENCES authors(id) ON DELETE RESTRICT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
-    $db->exec('CREATE TABLE clients (
+    $tablesDB->exec('CREATE TABLE IF NOT EXISTS clients (
         id INT AUTO_INCREMENT PRIMARY KEY,
         first_name VARCHAR(100) NOT NULL,
         last_name VARCHAR(100) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
-    $db->exec('CREATE TABLE loans (
+    $tablesDB->exec('CREATE TABLE IF NOT EXISTS loans (
         id INT AUTO_INCREMENT PRIMARY KEY,
         book_id INT NOT NULL,
         client_id INT NOT NULL,
@@ -47,159 +55,240 @@ function initDatabase(): void
         FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE RESTRICT,
         FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE RESTRICT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+}
 
-    $stmt = $db->prepare('INSERT INTO authors (first_name, last_name) VALUES (?, ?)');
-    foreach (
-        [
-            ['Александр', 'Пушкин'],
-            ['Лев', 'Толстой'],
-            ['Фёдор', 'Достоевский'],
-            ['Антон', 'Чехов']
-        ] as $author
-    ) {
-        $stmt->execute($author);
-    }
+function initDatabase(PDO $initDB): string
+{
+    $initStep = 'создание недостающих таблиц';
 
-    $stmt = $db->prepare('INSERT INTO books (title, author_id) VALUES (?, ?)');
-    foreach (
-        [
-            ['Капитанская дочка', 1],
-            ['Война и мир', 2],
-            ['Преступление и наказание', 3],
-            ['Вишнёвый сад', 4],
-            ['Евгений Онегин', 1]
-        ] as $book
-    ) {
-        $stmt->execute($book);
-    }
+    try {
+        createLibraryTables($initDB);
 
-    $stmt = $db->prepare('INSERT INTO clients (first_name, last_name) VALUES (?, ?)');
-    foreach (
-        [
-            ['Иван', 'Иванов'],
-            ['Пётр', 'Петров'],
-            ['Анна', 'Смирнова'],
-            ['Максим', 'Соколов']
-        ] as $client
-    ) {
-        $stmt->execute($client);
-    }
+        $initStep = 'начало транзакции';
+        $initDB->beginTransaction();
 
-    $stmt = $db->prepare('INSERT INTO loans (book_id, client_id, issue_date, due_date) VALUES (?, ?, ?, ?)');
-    foreach (
-        [
-            [1, 1, '2026-11-01', '2026-11-21'],
-            [2, 1, '2026-11-05', '2026-11-25'],
-            [1, 2, '2026-12-01', '2026-12-21']
-        ] as $loan
-    ) {
-        $stmt->execute($loan);
+        $initStep = 'изменение версии базы';
+        $changeVersionQuery = $initDB->prepare(
+            "UPDATE database_state
+            SET reset_version = ?, is_initialized = 1
+            WHERE id = 1"
+        );
+        $changeVersionQuery->execute([bin2hex(random_bytes(16))]);
+
+        foreach (['loans', 'books', 'clients', 'authors'] as $table) {
+            $initStep = 'очистка таблицы ' . $table;
+            $initDB->exec("DELETE FROM $table");
+        }
+
+        $initStep = 'заполнение авторов';
+        $initialAuthorsQuery = $initDB->prepare(
+            'INSERT INTO authors (id, first_name, last_name) VALUES (?, ?, ?)'
+        );
+
+        foreach (
+            [
+                [1, 'Александр', 'Пушкин'],
+                [2, 'Лев', 'Толстой'],
+                [3, 'Фёдор', 'Достоевский'],
+                [4, 'Антон', 'Чехов']
+            ] as $author
+        ) {
+            $initialAuthorsQuery->execute($author);
+        }
+
+        $initStep = 'заполнение книг';
+        $initialBooksQuery = $initDB->prepare(
+            'INSERT INTO books (id, title, author_id) VALUES (?, ?, ?)'
+        );
+
+        foreach (
+            [
+                [1, 'Капитанская дочка', 1],
+                [2, 'Война и мир', 2],
+                [3, 'Преступление и наказание', 3],
+                [4, 'Вишнёвый сад', 4],
+                [5, 'Евгений Онегин', 1]
+            ] as $book
+        ) {
+            $initialBooksQuery->execute($book);
+        }
+
+        $initStep = 'заполнение клиентов';
+        $initialClientsQuery = $initDB->prepare(
+            'INSERT INTO clients (id, first_name, last_name) VALUES (?, ?, ?)'
+        );
+
+        foreach (
+            [
+                [1, 'Иван', 'Иванов'],
+                [2, 'Пётр', 'Петров'],
+                [3, 'Анна', 'Смирнова'],
+                [4, 'Максим', 'Соколов']
+            ] as $client
+        ) {
+            $initialClientsQuery->execute($client);
+        }
+
+        $initStep = 'заполнение выдач';
+        $initialLoansQuery = $initDB->prepare(
+            'INSERT INTO loans
+             (id, book_id, client_id, issue_date, due_date)
+             VALUES (?, ?, ?, ?, ?)'
+        );
+
+        foreach (
+            [
+                [1, 1, 1, '2026-11-01', '2026-11-21'],
+                [2, 2, 1, '2026-11-05', '2026-11-25'],
+                [3, 1, 2, '2026-12-01', '2026-12-21']
+            ] as $loan
+        ) {
+            $initialLoansQuery->execute($loan);
+        }
+
+        $initStep = 'подтверждение изменений';
+        $initDB->commit();
+
+        return '';
+    } catch (PDOException $initError) {
+        if ($initDB->inTransaction()) {
+            $initDB->rollBack();
+        }
+
+        return 'Инициализация не выполнена. Шаг: '
+            . $initStep . '. Прежние записи сохранены.';
     }
 }
 
-function getRows(string $table): array
+function getRows(PDO $listDB, string $table): array
 {
     $queries = [
         'authors' => 'SELECT * FROM authors ORDER BY last_name, first_name',
         'books' => 'SELECT b.id, b.title, b.author_id, a.first_name, a.last_name FROM books b JOIN authors a ON a.id = b.author_id ORDER BY b.title',
         'clients' => 'SELECT * FROM clients ORDER BY last_name, first_name',
-        'loans' => 'SELECT l.id, l.book_id, l.client_id, l.issue_date, l.due_date, b.title, c.first_name, c.last_name FROM loans l JOIN books b ON b.id = l.book_id JOIN clients c ON c.id = l.client_id ORDER BY l.issue_date DESC, l.id DESC'
+        'loans' => 'SELECT
+    l.id, l.book_id, l.client_id, l.issue_date, l.due_date,
+    b.title,
+    a.first_name AS author_first_name,
+    a.last_name AS author_last_name,
+    c.first_name, c.last_name
+    FROM loans l
+    JOIN books b ON b.id = l.book_id
+    JOIN authors a ON a.id = b.author_id
+    JOIN clients c ON c.id = l.client_id
+    ORDER BY l.issue_date DESC, l.id DESC'
     ];
 
     if (!isset($queries[$table])) {
         return [];
     }
 
-    return connectDB()->query($queries[$table])->fetchAll();
+    return $listDB->query($queries[$table])->fetchAll();
 }
 
-function getRow(string $table, int $id): ?array
+function getRow(PDO $recordDB, string $table, int $id): ?array
 {
     if (!in_array($table, ['authors', 'books', 'clients', 'loans'], true) || $id <= 0) {
         return null;
     }
 
-    $stmt = connectDB()->prepare("SELECT * FROM $table WHERE id = ?");
-    $stmt->execute([$id]);
-    $row = $stmt->fetch();
+    $findRecordQuery = $recordDB->prepare("SELECT * FROM $table WHERE id = ?");
+    $findRecordQuery->execute([$id]);
+    $row = $findRecordQuery->fetch();
     return $row === false ? null : $row;
 }
 
-function saveRecord(string $table, int $id, array $data): string
+function saveRecord(PDO $saveDB, string $table, int $id, array $data): string
 {
     if (!in_array($table, ['authors', 'books', 'clients', 'loans'], true) || $id < 0) {
         return 'Неверные данные формы.';
     }
 
-    if ($id > 0 && getRow($table, $id) === null) {
+    if ($id > 0 && getRow($saveDB, $table, $id) === null) {
         return 'Запись не найдена.';
     }
 
     if ($table === 'authors' || $table === 'clients') {
-        $first = trim((string)($data['first_name'] ?? ''));
-        $last = trim((string)($data['last_name'] ?? ''));
+        $firstName = trim((string)($data['first_name'] ?? ''));
+        $lastName = trim((string)($data['last_name'] ?? ''));
 
-        if ($first === '' || $last === '') {
+        if ($firstName === '' || $lastName === '') {
             return 'Введите имя и фамилию.';
         }
 
+        if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100) {
+            return 'Имя и фамилия должны быть не длиннее 100 символов.';
+        }
+
         if ($id === 0) {
-            $stmt = connectDB()->prepare("INSERT INTO $table (first_name, last_name) VALUES (?, ?)");
-            $stmt->execute([$first, $last]);
+            $addPersonQuery = $saveDB->prepare("INSERT INTO $table (first_name, last_name) VALUES (?, ?)");
+            $addPersonQuery->execute([$firstName, $lastName]);
         } else {
-            $stmt = connectDB()->prepare("UPDATE $table SET first_name = ?, last_name = ? WHERE id = ?");
-            $stmt->execute([$first, $last, $id]);
+            $updatePersonQuery = $saveDB->prepare("UPDATE $table SET first_name = ?, last_name = ? WHERE id = ?");
+            $updatePersonQuery->execute([$firstName, $lastName, $id]);
         }
     }
 
     if ($table === 'books') {
         $title = trim((string)($data['title'] ?? ''));
-        $authorId = (int)($data['author_id'] ?? 0);
+        $authorId = filter_var($data['author_id'] ?? '', FILTER_VALIDATE_INT);
 
-        if ($title === '' || getRow('authors', $authorId) === null) {
+        if (mb_strlen($title) > 255) {
+            return 'Название книги должно быть не длиннее 255 символов.';
+        }
+
+        if ($title === '' || $authorId === false || $authorId <= 0 || getRow($saveDB, 'authors', $authorId) === null) {
             return 'Введите название и выберите автора.';
         }
 
         if ($id === 0) {
-            $stmt = connectDB()->prepare('INSERT INTO books (title, author_id) VALUES (?, ?)');
-            $stmt->execute([$title, $authorId]);
+            $addBookQuery = $saveDB->prepare('INSERT INTO books (title, author_id) VALUES (?, ?)');
+            $addBookQuery->execute([$title, $authorId]);
         } else {
-            $stmt = connectDB()->prepare('UPDATE books SET title = ?, author_id = ? WHERE id = ?');
-            $stmt->execute([$title, $authorId, $id]);
+            $updateBookQuery = $saveDB->prepare('UPDATE books SET title = ?, author_id = ? WHERE id = ?');
+            $updateBookQuery->execute([$title, $authorId, $id]);
         }
     }
 
     if ($table === 'loans') {
-        $bookId = (int)($data['book_id'] ?? 0);
-        $clientId = (int)($data['client_id'] ?? 0);
+        $bookId = filter_var($data['book_id'] ?? '', FILTER_VALIDATE_INT);
+        $clientId = filter_var($data['client_id'] ?? '', FILTER_VALIDATE_INT);
         $issue = (string)($data['issue_date'] ?? '');
         $due = (string)($data['due_date'] ?? '');
-        $issueDate = DateTimeImmutable::createFromFormat('!Y-m-d', $issue);
-        $dueDate = DateTimeImmutable::createFromFormat('!Y-m-d', $due);
+        $issueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $issue);
+        $dueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $due);
 
-        if (getRow('books', $bookId) === null || getRow('clients', $clientId) === null) {
+        if (
+            $bookId === false || $bookId <= 0 || $clientId === false || $clientId <= 0
+            || getRow($saveDB, 'books', $bookId) === null || getRow($saveDB, 'clients', $clientId) === null
+        ) {
             return 'Выберите книгу и клиента.';
         }
 
-        if (!$issueDate || !$dueDate || $issueDate->format('Y-m-d') !== $issue || $dueDate->format('Y-m-d') !== $due || $dueDate < $issueDate) {
+        if (
+            substr($issue, 0, 4) < '1000' || substr($due, 0, 4) < '1000'
+            || !$issueDateValue || !$dueDateValue
+            || $issueDateValue->format('Y-m-d') !== $issue || $dueDateValue->format('Y-m-d') !== $due
+            || $dueDateValue < $issueDateValue
+        ) {
             return 'Укажите правильные даты. Срок не может быть раньше даты выдачи.';
         }
 
         if ($id === 0) {
-            $stmt = connectDB()->prepare('INSERT INTO loans (book_id, client_id, issue_date, due_date) VALUES (?, ?, ?, ?)');
-            $stmt->execute([$bookId, $clientId, $issue, $due]);
+            $addLoanQuery = $saveDB->prepare('INSERT INTO loans (book_id, client_id, issue_date, due_date) VALUES (?, ?, ?, ?)');
+            $addLoanQuery->execute([$bookId, $clientId, $issue, $due]);
         } else {
-            $stmt = connectDB()->prepare('UPDATE loans SET book_id = ?, client_id = ?, issue_date = ?, due_date = ? WHERE id = ?');
-            $stmt->execute([$bookId, $clientId, $issue, $due, $id]);
+            $updateLoanQuery = $saveDB->prepare('UPDATE loans SET book_id = ?, client_id = ?, issue_date = ?, due_date = ? WHERE id = ?');
+            $updateLoanQuery->execute([$bookId, $clientId, $issue, $due, $id]);
         }
     }
 
     return '';
 }
 
-function deleteRecord(string $table, int $id): string
+function deleteRecord(PDO $deleteDB, string $table, int $id): string
 {
-    if (getRow($table, $id) === null) {
+    if (getRow($deleteDB, $table, $id) === null) {
         return 'Запись не найдена.';
     }
 
@@ -211,20 +300,20 @@ function deleteRecord(string $table, int $id): string
 
     if (isset($checks[$table])) {
         [$childTable, $field, $message] = $checks[$table];
-        $stmt = connectDB()->prepare("SELECT COUNT(*) FROM $childTable WHERE $field = ?");
-        $stmt->execute([$id]);
+        $checkRelationsQuery = $deleteDB->prepare("SELECT COUNT(*) FROM $childTable WHERE $field = ?");
+        $checkRelationsQuery->execute([$id]);
 
-        if ((int)$stmt->fetchColumn() > 0) {
+        if ((int)$checkRelationsQuery->fetchColumn() > 0) {
             return $message;
         }
     }
 
-    $stmt = connectDB()->prepare("DELETE FROM $table WHERE id = ?");
-    $stmt->execute([$id]);
+    $deleteRecordQuery = $deleteDB->prepare("DELETE FROM $table WHERE id = ?");
+    $deleteRecordQuery->execute([$id]);
     return '';
 }
 
-function getBooksByAuthors(array $authorIds): array
+function getBooksByAuthors(PDO $authorBooksDB, array $authorIds): array
 {
     $ids = [];
     foreach ($authorIds as $id) {
@@ -238,29 +327,82 @@ function getBooksByAuthors(array $authorIds): array
     }
 
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = connectDB()->prepare("SELECT b.id, b.title, a.first_name, a.last_name FROM books b JOIN authors a ON a.id = b.author_id WHERE b.author_id IN ($placeholders) ORDER BY b.title");
-    $stmt->execute($ids);
-    return $stmt->fetchAll();
+    $authorBooksQuery = $authorBooksDB->prepare("SELECT b.id, b.title, a.first_name, a.last_name FROM books b JOIN authors a ON a.id = b.author_id WHERE b.author_id IN ($placeholders) ORDER BY b.title");
+    $authorBooksQuery->execute($ids);
+    return $authorBooksQuery->fetchAll();
 }
 
-function getClientsEndingOv(): array
+function getClientsEndingOv(PDO $clientsReportDB): array
 {
-    $stmt = connectDB()->prepare('SELECT id, first_name, last_name FROM clients WHERE last_name LIKE ? ORDER BY last_name');
-    $stmt->execute(['%ов']);
-    return $stmt->fetchAll();
+    $clientsEndingOvQuery = $clientsReportDB->prepare('SELECT id, first_name, last_name FROM clients WHERE last_name LIKE ? ORDER BY last_name');
+    $clientsEndingOvQuery->execute(['%ов']);
+    return $clientsEndingOvQuery->fetchAll();
 }
 
-function getIssuedBookIds(): array
+function getIssuedBookIds(PDO $issuedBooksDB): array
 {
-    return connectDB()->query('SELECT DISTINCT book_id FROM loans ORDER BY book_id')->fetchAll();
+    return $issuedBooksDB->query('SELECT DISTINCT book_id FROM loans ORDER BY book_id')->fetchAll();
 }
 
-function getClientLoanCounts(): array
+function getClientLoanCounts(PDO $clientLoansDB): array
 {
-    return connectDB()->query('SELECT c.id, c.first_name, c.last_name, COUNT(l.id) AS loan_count FROM clients c JOIN loans l ON l.client_id = c.id GROUP BY c.id, c.first_name, c.last_name ORDER BY c.last_name, c.first_name')->fetchAll();
+    return $clientLoansDB->query('SELECT c.id, c.first_name, c.last_name, COUNT(l.id) AS loan_count FROM clients c JOIN loans l ON l.client_id = c.id GROUP BY c.id, c.first_name, c.last_name ORDER BY c.last_name, c.first_name')->fetchAll();
 }
 
-function getNeverIssuedBooks(): array
+function getNeverIssuedBooks(PDO $unusedBooksDB): array
 {
-    return connectDB()->query('SELECT b.id, b.title FROM books b LEFT JOIN loans l ON l.book_id = b.id WHERE l.id IS NULL ORDER BY b.title')->fetchAll();
+    return $unusedBooksDB->query('SELECT b.id, b.title FROM books b LEFT JOIN loans l ON l.book_id = b.id WHERE l.id IS NULL ORDER BY b.title')->fetchAll();
+}
+
+function prepareDatabaseState(PDO $stateDB): void
+{
+    $stateDB->exec("
+        CREATE TABLE IF NOT EXISTS database_state (
+            id INT PRIMARY KEY,
+            reset_version CHAR(32) NOT NULL,
+            is_initialized TINYINT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB
+    ");
+
+    $readyColumn = $stateDB->query(
+        "SHOW COLUMNS FROM database_state LIKE 'is_initialized'"
+    )->fetch();
+
+    if ($readyColumn === false) {
+        $stateDB->exec("
+            ALTER TABLE database_state
+            ADD is_initialized TINYINT NOT NULL DEFAULT 1
+        ");
+    }
+
+    $storedVersion = $stateDB->query(
+        "SELECT reset_version FROM database_state WHERE id = 1"
+    )->fetchColumn();
+
+    if ($storedVersion === false) {
+        $existingTables = $stateDB->query("
+            SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema = DATABASE()
+            AND table_name IN ('authors', 'books', 'clients', 'loans')
+        ")->fetchColumn();
+
+        $initialReady = (int)$existingTables === 4 ? 1 : 0;
+        $initialVersion = bin2hex(random_bytes(16));
+
+        $createVersionQuery = $stateDB->prepare("
+            INSERT INTO database_state
+                (id, reset_version, is_initialized)
+            VALUES (1, ?, ?)
+            ON DUPLICATE KEY UPDATE id = id
+        ");
+
+        $createVersionQuery->execute([$initialVersion, $initialReady]);
+    }
+}
+
+function getDatabaseVersion(PDO $versionDB): string
+{
+    return (string)$versionDB->query(
+        "SELECT reset_version FROM database_state WHERE id = 1"
+    )->fetchColumn();
 }

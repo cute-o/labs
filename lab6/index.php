@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once 'functions.php';
+require_once __DIR__ . '/functions.php';
 
 function h(mixed $value): string
 {
@@ -19,29 +19,53 @@ $success = [
 $editTable = (string)($_GET['edit'] ?? '');
 $edit = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$libraryDB = null;
+$databaseVersion = '';
+
+try {
+    $libraryDB = connectDB();
+    prepareDatabaseState($libraryDB);
+    $databaseVersion = getDatabaseVersion($libraryDB);
+} catch (PDOException $connectionError) {
+    $libraryDB = null;
+    $error = 'Не удалось подключиться к базе или подготовить её версию.';
+}
+
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $libraryDB !== null) {
     $success = '';
 
     $action = (string)($_POST['action'] ?? '');
     $table = (string)($_POST['table'] ?? '');
     $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT);
+    $submittedDatabaseVersion = (string)($_POST['database_version'] ?? '');
 
     try {
-        if ($action === 'init') {
+        $databaseVersion = getDatabaseVersion($libraryDB);
+
+        if (
+            $submittedDatabaseVersion === ''
+            || $submittedDatabaseVersion !== $databaseVersion
+        ) {
+            $error = 'База была переинициализирована или форма устарела. Обновите страницу и откройте запись заново.';
+            $editTable = '';
+        } elseif ($action === 'init') {
             if (!isset($_POST['confirm'])) {
                 $error = 'Подтвердите сброс базы данных.';
             } else {
-                initDatabase();
-                header('Location: index.php?success=init');
-                exit;
+                $error = initDatabase($libraryDB);
+                if ($error === '') {
+                    header('Location: index.php?success=init');
+                    exit;
+                }
             }
         } elseif (($action === 'save' || $action === 'delete') && $id !== false && $id >= 0) {
             if ($action === 'save') {
-                $result = saveRecord($table, $id, $_POST);
+                $result = saveRecord($libraryDB, $table, $id, $_POST);
                 $editTable = $table;
                 $edit = $_POST;
             } else {
-                $result = deleteRecord($table, $id);
+                $result = deleteRecord($libraryDB, $table, $id);
             }
 
             if ($result === '') {
@@ -52,8 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $error = 'Неверные данные формы.';
         }
-    } catch (PDOException $e) {
-        $error = $e->getCode() === '23000'
+    } catch (PDOException $databaseError) {
+        $error = $databaseError->getCode() === '23000'
             ? 'Операция нарушает связи между таблицами.'
             : 'Ошибка при работе с базой данных.';
     }
@@ -64,25 +88,25 @@ $authors = [];
 $books = [];
 $clients = [];
 $loans = [];
-$report1 = [];
-$report2 = [];
-$report3 = [];
-$report4 = [];
-$report5 = [];
+$booksByAuthors = [];
+$clientsEndingOv = [];
+$issuedBookIds = [];
+$clientLoanCounts = [];
+$neverIssuedBooks = [];
 $selectedAuthorIds = [];
 
 try {
-    $ready = databaseReady();
+    $ready = $libraryDB !== null && databaseReady($libraryDB);
 
     if ($ready) {
-        $authors = getRows('authors');
-        $books = getRows('books');
-        $clients = getRows('clients');
-        $loans = getRows('loans');
+        $authors = getRows($libraryDB, 'authors');
+        $books = getRows($libraryDB, 'books');
+        $clients = getRows($libraryDB, 'clients');
+        $loans = getRows($libraryDB, 'loans');
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $editTable !== '') {
             $editId = filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT);
-            $edit = $editId !== false ? (getRow($editTable, $editId) ?? []) : [];
+            $edit = $editId !== false ? (getRow($libraryDB, $editTable, $editId) ?? []) : [];
             if (!$edit) {
                 $error = 'Запись для редактирования не найдена.';
                 $editTable = '';
@@ -98,13 +122,13 @@ try {
             $selectedAuthorIds = array_map('intval', array_column($authors, 'id'));
         }
 
-        $report1 = getBooksByAuthors($selectedAuthorIds);
-        $report2 = getClientsEndingOv();
-        $report3 = getIssuedBookIds();
-        $report4 = getClientLoanCounts();
-        $report5 = getNeverIssuedBooks();
+        $booksByAuthors = getBooksByAuthors($libraryDB, $selectedAuthorIds);
+        $clientsEndingOv = getClientsEndingOv($libraryDB);
+        $issuedBookIds = getIssuedBookIds($libraryDB);
+        $clientLoanCounts = getClientLoanCounts($libraryDB);
+        $neverIssuedBooks = getNeverIssuedBooks($libraryDB);
     }
-} catch (PDOException $e) {
+} catch (PDOException $databaseError) {
     $error = 'Не удалось получить данные. Проверь подключение к MySQL.';
 }
 
@@ -147,6 +171,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
             </div>
             <p>Создаёт 4 таблицы и начальные записи для проверки всех заданий.</p>
             <form method="post" class="lab6-reset">
+                <input type="hidden" name="database_version"
+                    value="<?= h($databaseVersion) ?>">
                 <input type="hidden" name="action" value="init">
                 <label class="lab6-check"><input type="checkbox" name="confirm" required> Я понимаю, что текущие записи будут удалены</label>
                 <button type="submit">Инициализировать базу данных</button>
@@ -167,6 +193,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                     <h2>Авторы</h2><span class="lab6-number">01 / СПРАВОЧНИК</span>
                 </div>
                 <form method="post" class="lab6-form">
+                    <input type="hidden" name="database_version"
+                        value="<?= h($databaseVersion) ?>">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="table" value="authors">
                     <input type="hidden" name="id" value="<?= h($authorEdit['id'] ?? 0) ?>">
@@ -198,6 +226,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                                     <td class="lab6-actions">
                                         <a href="index.php?edit=authors&amp;id=<?= (int)$author['id'] ?>#authors">Изменить</a>
                                         <form method="post" class="lab6-inline">
+                                            <input type="hidden" name="database_version"
+                                                value="<?= h($databaseVersion) ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="table" value="authors">
                                             <input type="hidden" name="id" value="<?= (int)$author['id'] ?>">
@@ -216,6 +246,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                     <h2>Книги</h2><span class="lab6-number">02 / КАТАЛОГ</span>
                 </div>
                 <form method="post" class="lab6-form">
+                    <input type="hidden" name="database_version"
+                        value="<?= h($databaseVersion) ?>">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="table" value="books">
                     <input type="hidden" name="id" value="<?= h($bookEdit['id'] ?? 0) ?>">
@@ -254,6 +286,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                                     <td class="lab6-actions">
                                         <a href="index.php?edit=books&amp;id=<?= (int)$book['id'] ?>#books">Изменить</a>
                                         <form method="post" class="lab6-inline">
+                                            <input type="hidden" name="database_version"
+                                                value="<?= h($databaseVersion) ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="table" value="books">
                                             <input type="hidden" name="id" value="<?= (int)$book['id'] ?>">
@@ -272,6 +306,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                     <h2>Клиенты</h2><span class="lab6-number">03 / ЧИТАТЕЛИ</span>
                 </div>
                 <form method="post" class="lab6-form">
+                    <input type="hidden" name="database_version"
+                        value="<?= h($databaseVersion) ?>">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="table" value="clients">
                     <input type="hidden" name="id" value="<?= h($clientEdit['id'] ?? 0) ?>">
@@ -303,6 +339,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                                     <td class="lab6-actions">
                                         <a href="index.php?edit=clients&amp;id=<?= (int)$client['id'] ?>#clients">Изменить</a>
                                         <form method="post" class="lab6-inline">
+                                            <input type="hidden" name="database_version"
+                                                value="<?= h($databaseVersion) ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="table" value="clients">
                                             <input type="hidden" name="id" value="<?= (int)$client['id'] ?>">
@@ -321,6 +359,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                     <h2>Выдачи книг</h2><span class="lab6-number">04 / УЧЁТ</span>
                 </div>
                 <form method="post" class="lab6-form">
+                    <input type="hidden" name="database_version"
+                        value="<?= h($databaseVersion) ?>">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="table" value="loans">
                     <input type="hidden" name="id" value="<?= h($loanEdit['id'] ?? 0) ?>">
@@ -328,16 +368,27 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                         <label>Книга
                             <select name="book_id" required>
                                 <option value="">Выберите книгу</option>
+
                                 <?php foreach ($books as $book): ?>
-                                    <option value="<?= (int)$book['id'] ?>" <?= (int)($loanEdit['book_id'] ?? 0) === (int)$book['id'] ? 'selected' : '' ?>><?= h($book['title']) ?></option>
+                                    <option value="<?= (int)$book['id'] ?>"
+                                        <?= (int)($loanEdit['book_id'] ?? 0) === (int)$book['id'] ? 'selected' : '' ?>>
+                                        №<?= (int)$book['id'] ?> —
+                                        <?= h($book['title']) ?> —
+                                        <?= h($book['last_name'] . ' ' . $book['first_name']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
                         <label>Клиент
                             <select name="client_id" required>
                                 <option value="">Выберите клиента</option>
+
                                 <?php foreach ($clients as $client): ?>
-                                    <option value="<?= (int)$client['id'] ?>" <?= (int)($loanEdit['client_id'] ?? 0) === (int)$client['id'] ? 'selected' : '' ?>><?= h($client['last_name'] . ' ' . $client['first_name']) ?></option>
+                                    <option value="<?= (int)$client['id'] ?>"
+                                        <?= (int)($loanEdit['client_id'] ?? 0) === (int)$client['id'] ? 'selected' : '' ?>>
+                                        №<?= (int)$client['id'] ?> —
+                                        <?= h($client['last_name'] . ' ' . $client['first_name']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
@@ -365,13 +416,22 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             <?php foreach ($loans as $loan): ?>
                                 <tr>
                                     <td><?= (int)$loan['id'] ?></td>
-                                    <td><?= h($loan['title']) ?></td>
-                                    <td><?= h($loan['last_name'] . ' ' . $loan['first_name']) ?></td>
+                                    <td>
+                                        №<?= (int)$loan['book_id'] ?> —
+                                        <?= h($loan['title']) ?> —
+                                        <?= h($loan['author_last_name'] . ' ' . $loan['author_first_name']) ?>
+                                    </td>
+                                    <td>
+                                        №<?= (int)$loan['client_id'] ?> —
+                                        <?= h($loan['last_name'] . ' ' . $loan['first_name']) ?>
+                                    </td>
                                     <td><?= h($loan['issue_date']) ?></td>
                                     <td><?= h($loan['due_date']) ?></td>
                                     <td class="lab6-actions">
                                         <a href="index.php?edit=loans&amp;id=<?= (int)$loan['id'] ?>#loans">Изменить</a>
                                         <form method="post" class="lab6-inline">
+                                            <input type="hidden" name="database_version"
+                                                value="<?= h($databaseVersion) ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="table" value="loans">
                                             <input type="hidden" name="id" value="<?= (int)$loan['id'] ?>">
@@ -392,6 +452,8 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
 
                 <h3>1. Книги выбранных авторов</h3>
                 <form method="get" action="index.php#queries" class="lab6-filter">
+                    <input type="hidden" name="database_version"
+                        value="<?= h($databaseVersion) ?>">
                     <input type="hidden" name="show_authors" value="1">
                     <div class="lab6-checks">
                         <?php foreach ($authors as $author): ?>
@@ -410,14 +472,14 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($report1 as $row): ?>
+                            <?php foreach ($booksByAuthors as $row): ?>
                                 <tr>
                                     <td><?= (int)$row['id'] ?></td>
                                     <td><?= h($row['title']) ?></td>
                                     <td><?= h($row['first_name'] . ' ' . $row['last_name']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$report1): ?><tr>
+                            <?php if (!$booksByAuthors): ?><tr>
                                     <td colspan="3">Нет данных</td>
                                 </tr><?php endif; ?>
                         </tbody>
@@ -435,14 +497,14 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($report2 as $row): ?>
+                            <?php foreach ($clientsEndingOv as $row): ?>
                                 <tr>
                                     <td><?= (int)$row['id'] ?></td>
                                     <td><?= h($row['last_name']) ?></td>
                                     <td><?= h($row['first_name']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$report2): ?><tr>
+                            <?php if (!$clientsEndingOv): ?><tr>
                                     <td colspan="3">Нет данных</td>
                                 </tr><?php endif; ?>
                         </tbody>
@@ -458,12 +520,12 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($report3 as $row): ?>
+                            <?php foreach ($issuedBookIds as $row): ?>
                                 <tr>
                                     <td><?= (int)$row['book_id'] ?></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$report3): ?><tr>
+                            <?php if (!$issuedBookIds): ?><tr>
                                     <td>Нет данных</td>
                                 </tr><?php endif; ?>
                         </tbody>
@@ -481,14 +543,14 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($report4 as $row): ?>
+                            <?php foreach ($clientLoanCounts as $row): ?>
                                 <tr>
                                     <td><?= (int)$row['id'] ?></td>
                                     <td><?= h($row['last_name'] . ' ' . $row['first_name']) ?></td>
                                     <td><?= (int)$row['loan_count'] ?></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$report4): ?><tr>
+                            <?php if (!$clientLoanCounts): ?><tr>
                                     <td colspan="3">Нет данных</td>
                                 </tr><?php endif; ?>
                         </tbody>
@@ -505,13 +567,13 @@ $loanEdit = $editTable === 'loans' ? $edit : [];
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($report5 as $row): ?>
+                            <?php foreach ($neverIssuedBooks as $row): ?>
                                 <tr>
                                     <td><?= (int)$row['id'] ?></td>
                                     <td><?= h($row['title']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$report5): ?><tr>
+                            <?php if (!$neverIssuedBooks): ?><tr>
                                     <td colspan="2">Нет данных</td>
                                 </tr><?php endif; ?>
                         </tbody>
