@@ -49,8 +49,8 @@
     <a class="subitem" href="/lab6/#clients">Клиенты</a>
     <a class="subitem" href="/lab6/#loans">Выдачи</a>
     <a class="subitem" href="/lab6/#queries">SQL-запросы</a>
-    <a class="subitem" href="/lab6/import.php">ЛР7 — Импорт CSV</a>
-    <a class="subitem" href="/lab6/xml.php">ЛР7 — XML</a>
+    <a class="subitem" href="/lab6/indexImportCsv.php">ЛР7 — Импорт CSV</a>
+    <a class="subitem" href="/lab6/indexXml.php">ЛР7 — XML</a>
 </nav>
 
 <a class="mini-bot" href="#page-top" aria-label="Наверх страницы" title="Наверх">
