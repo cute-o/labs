@@ -42,6 +42,16 @@ function createXmlExport(PDO $exportDB): int
             'due_date' => $loanRecord['due_date']
         ];
 
+        $invalidXmlField = findInvalidXmlField($loanFields);
+
+        if ($invalidXmlField !== '') {
+            throw new RuntimeException(
+                'Нельзя создать XML: выдача №' . $loanRecord['id']
+                    . ', поле «' . $invalidXmlField
+                    . '» содержит недопустимый символ. Предыдущая выгрузка сохранена.'
+            );
+        }
+
         foreach ($loanFields as $fieldName => $fieldValue) {
             $fieldElement = $xmlDocument->createElement($fieldName);
             $fieldElement->appendChild($xmlDocument->createTextNode((string)$fieldValue));
@@ -51,7 +61,7 @@ function createXmlExport(PDO $exportDB): int
         $libraryElement->appendChild($loanElement);
     }
 
-    if ($xmlDocument->save(getXmlFilePath()) === false) {
+    if (@$xmlDocument->save(getXmlFilePath()) === false) {
         return -1;
     }
 
@@ -108,6 +118,19 @@ function updateXmlRecord(int $loanId, array $formData): string
 {
     if ($loanId <= 0 || !is_file(getXmlFilePath())) {
         return 'XML-файл или запись не найдены.';
+    }
+
+    $invalidXmlField = findInvalidXmlField([
+        'book' => $formData['book'] ?? '',
+        'author' => $formData['author'] ?? '',
+        'client' => $formData['client'] ?? '',
+        'issue_date' => $formData['issue_date'] ?? '',
+        'due_date' => $formData['due_date'] ?? ''
+    ]);
+
+    if ($invalidXmlField !== '') {
+        return 'Поле «' . $invalidXmlField
+            . '» должно содержать текст с допустимыми для XML символами. Изменения не сохранены.';
     }
 
     $bookTitle = trim((string)($formData['book'] ?? ''));
@@ -169,8 +192,49 @@ function updateXmlRecord(int $loanId, array $formData): string
         }
 
         $xmlDocument->formatOutput = true;
-        return $xmlDocument->save(getXmlFilePath()) === false ? 'Не удалось сохранить XML-файл.' : '';
+        return @$xmlDocument->save(getXmlFilePath()) === false
+            ? 'Не удалось сохранить XML-файл.'
+            : '';
     }
 
     return 'Запись в XML не найдена.';
+}
+
+function findInvalidXmlField(array $fields): string
+{
+    $fieldNames = [
+        'book' => 'Название книги',
+        'author' => 'Автор',
+        'client' => 'Клиент',
+        'issue_date' => 'Дата выдачи',
+        'due_date' => 'Дата возврата'
+    ];
+
+    foreach ($fields as $fieldName => $fieldValue) {
+        if (!is_string($fieldValue)) {
+            return $fieldNames[$fieldName] ?? $fieldName;
+        }
+
+        $fieldText = $fieldValue;
+
+        if (!mb_check_encoding($fieldText, 'UTF-8')) {
+            return $fieldNames[$fieldName] ?? $fieldName;
+        }
+
+        $testXml = '<value>'
+            . htmlspecialchars($fieldText, ENT_QUOTES | ENT_XML1, 'UTF-8')
+            . '</value>';
+
+        if (
+            @simplexml_load_string(
+                $testXml,
+                'SimpleXMLElement',
+                LIBXML_NONET
+            ) === false
+        ) {
+            return $fieldNames[$fieldName] ?? $fieldName;
+        }
+    }
+
+    return '';
 }

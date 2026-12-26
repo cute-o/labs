@@ -27,7 +27,11 @@ if (
     && $databaseIsReady
     && $importPageDB !== null
 ) {
-    $csvSource = (string)($_POST['source'] ?? '');
+    $csvSource = $_POST['source'] ?? '';
+
+    if (!is_string($csvSource)) {
+        $csvSource = '';
+    }
     $csvFilePath = '';
 
     if ($csvSource === '') {

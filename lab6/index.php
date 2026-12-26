@@ -6,17 +6,31 @@ require_once __DIR__ . '/functions.php';
 
 function h(mixed $value): string
 {
+    if (is_array($value)) {
+        return '';
+    }
+
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
 $error = '';
+
+$successAction = $_GET['success'] ?? '';
+if (!is_string($successAction)) {
+    $successAction = '';
+}
+
 $success = [
     'init' => 'База данных создана и заполнена начальными данными.',
     'save' => 'Запись успешно сохранена.',
     'delete' => 'Запись удалена.'
-][$_GET['success'] ?? ''] ?? '';
+][$successAction] ?? '';
 
-$editTable = (string)($_GET['edit'] ?? '');
+$editTable = $_GET['edit'] ?? '';
+if (!is_string($editTable)) {
+    $editTable = '';
+}
+
 $edit = [];
 
 $libraryDB = null;

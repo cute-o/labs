@@ -208,6 +208,12 @@ function saveRecord(PDO $saveDB, string $table, int $id, array $data): string
         return 'Запись не найдена.';
     }
 
+    foreach (['first_name', 'last_name', 'title', 'issue_date', 'due_date'] as $fieldName) {
+        if (isset($data[$fieldName]) && !is_string($data[$fieldName])) {
+            return 'Неверные данные формы. Введите текстовые значения.';
+        }
+    }
+
     if ($table === 'authors' || $table === 'clients') {
         $firstName = trim((string)($data['first_name'] ?? ''));
         $lastName = trim((string)($data['last_name'] ?? ''));
@@ -255,6 +261,11 @@ function saveRecord(PDO $saveDB, string $table, int $id, array $data): string
         $clientId = filter_var($data['client_id'] ?? '', FILTER_VALIDATE_INT);
         $issue = (string)($data['issue_date'] ?? '');
         $due = (string)($data['due_date'] ?? '');
+
+        if (str_contains($issue, "\0") || str_contains($due, "\0")) {
+            return 'Укажите правильные даты.';
+        }
+
         $issueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $issue);
         $dueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $due);
 

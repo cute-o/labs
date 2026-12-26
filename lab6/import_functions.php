@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/connectionDB.php';
 
-// В CSV сначала записана фамилия, затем имя. Неполные имена пропускаем.
+// В CSV сначала записана фамилия, затем имя и неполные имена пропускаем
 function normalizePerson(string $inputValue): ?array
 {
     $inputValue = preg_replace('/[0-9!#]+/u', '', $inputValue);
@@ -15,7 +15,7 @@ function normalizePerson(string $inputValue): ?array
     }
 
     foreach ($nameParts as $namePart) {
-        // Разрешаем русские и английские буквы, а также двойные имена через дефис.
+        // Разрешаем русские и английские буквы, двойные имена через дефис
         if (
             !preg_match('/^[A-Za-zА-Яа-яЁё]{2,}(-[A-Za-zА-Яа-яЁё]{2,})?$/u', $namePart)
             || mb_strlen($namePart) > 100
@@ -45,7 +45,7 @@ function normalizeBookTitle(string $inputValue): ?string
 function normalizeDate(string $inputValue, bool &$wasCorrected): ?string
 {
     $originalValue = $inputValue;
-    // Приводим три разделителя к одному, чтобы не усложнять регулярки.
+    // Приводим три разделителя к одному, чтобы не усложнять регулярки
     $inputValue = str_replace(['/', '-'], '.', trim($inputValue));
     if (preg_match('/^([0-9]{4})[.]([0-9]{1,2})[.]([0-9]{1,2})$/', $inputValue, $dateParts)) {
         $year = (int)$dateParts[1];
@@ -62,7 +62,7 @@ function normalizeDate(string $inputValue, bool &$wasCorrected): ?string
         return null;
     }
     $dateForDatabase = sprintf('%04d-%02d-%02d', $year, $month, $day);
-    // Обычные форматы CSV и MySQL не считаем ошибкой данных.
+    // Обычные форматы CSV и MySQL не считаем ошибкой данных
     $dateForCsv = sprintf('%02d.%02d.%04d', $day, $month, $year);
     if ($originalValue !== $dateForDatabase && $originalValue !== $dateForCsv) {
         $wasCorrected = true;

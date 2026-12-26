@@ -14,11 +14,23 @@ $xmlError = '';
 $xmlSuccess = '';
 $databaseIsReady = false;
 
-if (isset($_GET['download']) && is_file(getXmlFilePath())) {
-    header('Content-Type: application/xml; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="library_export.xml"');
-    readfile(getXmlFilePath());
-    exit;
+if (isset($_GET['download'])) {
+    if (!is_file(getXmlFilePath())) {
+        http_response_code(404);
+        $xmlError = 'XML-файл не найден. Сначала сформируйте выгрузку.';
+    } else {
+        $downloadXmlContents = @file_get_contents(getXmlFilePath());
+
+        if ($downloadXmlContents === false) {
+            http_response_code(500);
+            $xmlError = 'Не удалось прочитать XML-файл для скачивания. Проверьте права доступа.';
+        } else {
+            header('Content-Type: application/xml; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="library_export.xml"');
+            echo $downloadXmlContents;
+            exit;
+        }
+    }
 }
 
 try {
@@ -45,6 +57,8 @@ try {
     }
 } catch (PDOException $operationError) {
     $xmlError = 'Не удалось получить данные из MySQL.';
+} catch (RuntimeException $exportError) {
+    $xmlError = $exportError->getMessage();
 } catch (Error $operationError) {
     $xmlError = 'Для работы с XML включите расширения DOM и SimpleXML в PHP.';
 }
